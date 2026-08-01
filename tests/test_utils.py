@@ -2,6 +2,7 @@ import pytest
 
 from acp.schema import (
     AgentMessageChunk,
+    InitializeRequest,
     SetSessionConfigOptionBooleanRequest,
     SetSessionConfigOptionSelectRequest,
     TextContentBlock,
@@ -11,21 +12,21 @@ from acp.utils import serialize_params
 
 def test_serialize_params_uses_meta_aliases() -> None:
     chunk = AgentMessageChunk(
-        session_update="agent_message_chunk",
-        content=TextContentBlock(type="text", text="demo", field_meta={"inner": "value"}),
+        content=TextContentBlock(text="demo", field_meta={"inner": "value"}),
         field_meta={"outer": "value"},
     )
 
     payload = serialize_params(chunk)
 
     assert payload["_meta"] == {"outer": "value"}
+    assert payload["sessionUpdate"] == "agent_message_chunk"
     assert payload["content"]["_meta"] == {"inner": "value"}
+    assert payload["content"]["type"] == "text"
 
 
 def test_serialize_params_omits_meta_when_absent() -> None:
     chunk = AgentMessageChunk(
-        session_update="agent_message_chunk",
-        content=TextContentBlock(type="text", text="demo"),
+        content=TextContentBlock(text="demo"),
     )
 
     payload = serialize_params(chunk)
@@ -36,8 +37,7 @@ def test_serialize_params_omits_meta_when_absent() -> None:
 
 def test_field_meta_can_be_set_by_name_on_models() -> None:
     chunk = AgentMessageChunk(
-        session_update="agent_message_chunk",
-        content=TextContentBlock(type="text", text="demo", field_meta={"inner": "value"}),
+        content=TextContentBlock(text="demo", field_meta={"inner": "value"}),
         field_meta={"outer": "value"},
     )
 
@@ -49,7 +49,6 @@ def test_serialize_params_uses_boolean_config_variant() -> None:
     request = SetSessionConfigOptionBooleanRequest(
         config_id="brave_mode",
         session_id="sess",
-        type="boolean",
         value=True,
     )
 
@@ -61,6 +60,12 @@ def test_serialize_params_uses_boolean_config_variant() -> None:
         "type": "boolean",
         "value": True,
     }
+
+
+def test_serialize_params_still_omits_non_literal_defaults() -> None:
+    request = InitializeRequest(protocol_version=1)
+
+    assert serialize_params(request) == {"protocolVersion": 1}
 
 
 def test_serialize_params_uses_select_config_variant() -> None:

@@ -72,13 +72,13 @@ class GeminiClient(Client):
         if self._auto_approve:
             option = _pick_preferred_option(options)
             if option is None:
-                return RequestPermissionResponse(outcome=DeniedOutcome(outcome="cancelled"))
-            return RequestPermissionResponse(outcome=AllowedOutcome(option_id=option.option_id, outcome="selected"))
+                return RequestPermissionResponse(outcome=DeniedOutcome())
+            return RequestPermissionResponse(outcome=AllowedOutcome(option_id=option.option_id))
 
         title = tool_call.title or "<permission>"
         if not options:
             print(f"\n🔐 Permission requested: {title} (no options, cancelling)")
-            return RequestPermissionResponse(outcome=DeniedOutcome(outcome="cancelled"))
+            return RequestPermissionResponse(outcome=DeniedOutcome())
         print(f"\n🔐 Permission requested: {title}")
         for idx, opt in enumerate(options, start=1):
             print(f"  {idx}. {opt.name} ({opt.kind})")
@@ -92,9 +92,7 @@ class GeminiClient(Client):
                 idx = int(choice) - 1
                 if 0 <= idx < len(options):
                     opt = options[idx]
-                    return RequestPermissionResponse(
-                        outcome=AllowedOutcome(option_id=opt.option_id, outcome="selected")
-                    )
+                    return RequestPermissionResponse(outcome=AllowedOutcome(option_id=opt.option_id))
             print("Invalid selection, try again.")
 
     async def write_text_file(
@@ -186,7 +184,7 @@ class GeminiClient(Client):
 
     async def create_elicitation(self, message: str, mode: ElicitationMode, **kwargs: Any) -> CreateElicitationResponse:
         print(f"\n[elicitation] {message} ({type(mode).__name__})")
-        return DeclineElicitationResponse(action="decline")
+        return DeclineElicitationResponse()
 
     async def complete_elicitation(self, elicitation_id: str, **kwargs: Any) -> None:
         print(f"\n[elicitation complete] {elicitation_id}")

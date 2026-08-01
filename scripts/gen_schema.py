@@ -185,6 +185,8 @@ DEFAULT_VALUE_OVERRIDES: tuple[tuple[str, str, str], ...] = (
         "PromptCapabilities()",
     ),
     ("ClientCapabilities", "fs", "FileSystemCapabilities()"),
+    ("ClientCapabilities", "auth", "AuthCapabilities(terminal=False)"),
+    ("AgentCapabilities", "auth", "AgentAuthCapabilities()"),
     (
         "InitializeRequest",
         "client_capabilities",
@@ -225,9 +227,15 @@ def generate_schema() -> None:
         use_specialized_enum=False,
         use_standard_collections=False,
         use_union_operator=False,
+        use_one_literal_as_default=True,
         type_overrides=dict.fromkeys(STRING_ENUM_TYPES, "builtins.str"),
         additional_imports=[
             "enum.Enum",
+            "typing.get_args",
+            "typing.get_origin",
+            "pydantic.model_serializer",
+            "pydantic.SerializationInfo",
+            "pydantic.SerializerFunctionWrapHandler",
             "pydantic.field_validator",
             "acp._deserialize.use_default_on_error",
         ],
@@ -510,6 +518,25 @@ def _inject_base_model_extensions(content: str) -> str:
                 snake_cased = "".join("_" + c.lower() if c.isupper() and i > 0 else c.lower() for i, c in enumerate(item))
                 return getattr(self, snake_cased)
             raise AttributeError(f"'{type(self).__name__}' object has no attribute '{item}'")
+
+        @model_serializer(mode="wrap")
+        def _include_literal_defaults(
+            self,
+            handler: SerializerFunctionWrapHandler,
+            info: SerializationInfo,
+        ) -> Any:
+            data = handler(self)
+            for name, field in type(self).model_fields.items():
+                annotation = field.annotation
+                is_included = info.include is None or name in info.include
+                is_excluded = info.exclude is not None and name in info.exclude
+                if not is_included or is_excluded:
+                    continue
+                if get_origin(annotation) is not Literal or len(get_args(annotation)) != 1:
+                    continue
+                key = (field.serialization_alias or field.alias or name) if info.by_alias else name
+                data[key] = getattr(self, name)
+            return data
 
         @field_validator("field_meta", mode="wrap", check_fields=False)
         @classmethod

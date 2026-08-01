@@ -81,15 +81,15 @@ __all__ = [
 
 
 def text_block(text: str) -> TextContentBlock:
-    return TextContentBlock(type="text", text=text)
+    return TextContentBlock(text=text)
 
 
 def image_block(data: str, mime_type: str, *, uri: str | None = None) -> ImageContentBlock:
-    return ImageContentBlock(type="image", data=data, mime_type=mime_type, uri=uri)
+    return ImageContentBlock(data=data, mime_type=mime_type, uri=uri)
 
 
 def audio_block(data: str, mime_type: str) -> AudioContentBlock:
-    return AudioContentBlock(type="audio", data=data, mime_type=mime_type)
+    return AudioContentBlock(data=data, mime_type=mime_type)
 
 
 def resource_link_block(
@@ -102,7 +102,6 @@ def resource_link_block(
     title: str | None = None,
 ) -> ResourceContentBlock:
     return ResourceContentBlock(
-        type="resource_link",
         name=name,
         uri=uri,
         mime_type=mime_type,
@@ -123,19 +122,19 @@ def embedded_blob_resource(uri: str, blob: str, *, mime_type: str | None = None)
 def resource_block(
     resource: TextResourceContents | BlobResourceContents,
 ) -> EmbeddedResourceContentBlock:
-    return EmbeddedResourceContentBlock(type="resource", resource=resource)
+    return EmbeddedResourceContentBlock(resource=resource)
 
 
 def tool_content(block: ContentBlock) -> ContentToolCallContent:
-    return ContentToolCallContent(type="content", content=block)
+    return ContentToolCallContent(content=block)
 
 
 def tool_diff_content(path: str, new_text: str, old_text: str | None = None) -> FileEditToolCallContent:
-    return FileEditToolCallContent(type="diff", path=path, new_text=new_text, old_text=old_text)
+    return FileEditToolCallContent(path=path, new_text=new_text, old_text=old_text)
 
 
 def tool_terminal_ref(terminal_id: str) -> TerminalToolCallContent:
-    return TerminalToolCallContent(type="terminal", terminal_id=terminal_id)
+    return TerminalToolCallContent(terminal_id=terminal_id)
 
 
 def plan_entry(
@@ -148,11 +147,11 @@ def plan_entry(
 
 
 def update_plan(entries: Iterable[PlanEntry]) -> AgentPlanUpdate:
-    return AgentPlanUpdate(session_update="plan", entries=list(entries))
+    return AgentPlanUpdate(entries=list(entries))
 
 
 def update_user_message(content: ContentBlock) -> UserMessageChunk:
-    return UserMessageChunk(session_update="user_message_chunk", content=content)
+    return UserMessageChunk(content=content)
 
 
 def update_user_message_text(text: str) -> UserMessageChunk:
@@ -160,7 +159,7 @@ def update_user_message_text(text: str) -> UserMessageChunk:
 
 
 def update_agent_message(content: ContentBlock) -> AgentMessageChunk:
-    return AgentMessageChunk(session_update="agent_message_chunk", content=content)
+    return AgentMessageChunk(content=content)
 
 
 def update_agent_message_text(text: str) -> AgentMessageChunk:
@@ -168,7 +167,7 @@ def update_agent_message_text(text: str) -> AgentMessageChunk:
 
 
 def update_agent_thought(content: ContentBlock) -> AgentThoughtChunk:
-    return AgentThoughtChunk(session_update="agent_thought_chunk", content=content)
+    return AgentThoughtChunk(content=content)
 
 
 def update_agent_thought_text(text: str) -> AgentThoughtChunk:
@@ -177,13 +176,12 @@ def update_agent_thought_text(text: str) -> AgentThoughtChunk:
 
 def update_available_commands(commands: Iterable[AvailableCommand]) -> AvailableCommandsUpdate:
     return AvailableCommandsUpdate(
-        session_update="available_commands_update",
         available_commands=list(commands),
     )
 
 
 def update_current_mode(current_mode_id: str) -> CurrentModeUpdate:
-    return CurrentModeUpdate(session_update="current_mode_update", current_mode_id=current_mode_id)
+    return CurrentModeUpdate(current_mode_id=current_mode_id)
 
 
 def session_notification(session_id: str, update: SessionUpdate) -> SessionNotification:
@@ -202,7 +200,6 @@ def start_tool_call(
     raw_output: Any | None = None,
 ) -> ToolCallStart:
     return ToolCallStart(
-        session_update="tool_call",
         tool_call_id=tool_call_id,
         title=title,
         kind=kind,
@@ -268,7 +265,6 @@ def update_tool_call(
     raw_output: Any | None = None,
 ) -> ToolCallProgress:
     return ToolCallProgress(
-        session_update="tool_call_update",
         tool_call_id=tool_call_id,
         title=title,
         kind=kind,

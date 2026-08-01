@@ -158,7 +158,15 @@ finish_update = update_tool_call(
 )
 ```
 
-Each helper wraps the generated Pydantic models in `acp.schema`, so the right discriminator fields (`type`, `sessionUpdate`, and friends) are always populated. That keeps examples readable while maintaining the same validation guarantees as constructing the models directly. Golden fixtures in `tests/test_golden.py` ensure the helpers stay in sync with future schema revisions.
+Generated models automatically default single-value discriminator fields such as `type` and `sessionUpdate`, so direct construction is concise too:
+
+```python
+from acp import AgentMessageChunk, TextContentBlock
+
+update = AgentMessageChunk(content=TextContentBlock(text="Hello"))
+```
+
+The helpers remain optional conveniences for common payloads. Golden fixtures in `tests/test_golden.py` ensure both construction styles stay aligned with the wire format.
 
 ## Optional — Talk to the Gemini CLI
 

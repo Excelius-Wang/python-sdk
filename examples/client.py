@@ -99,7 +99,7 @@ class ExampleClient(Client):
 
     async def create_elicitation(self, message: str, mode: ElicitationMode, **kwargs: Any) -> CreateElicitationResponse:
         print(f"| Agent requested input: {message} ({type(mode).__name__})")
-        return DeclineElicitationResponse(action="decline")
+        return DeclineElicitationResponse()
 
     async def complete_elicitation(self, elicitation_id: str, **kwargs: Any) -> None:
         print(f"| Agent completed elicitation: {elicitation_id}")

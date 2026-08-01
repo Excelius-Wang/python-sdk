@@ -4,7 +4,17 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Annotated, Any, Dict, List, Literal, Optional, Union
+from typing import (
+    Annotated,
+    Any,
+    Dict,
+    List,
+    Literal,
+    Optional,
+    Union,
+    get_args,
+    get_origin,
+)
 
 from pydantic import AnyUrl
 from pydantic import BaseModel as _BaseModel
@@ -12,9 +22,12 @@ from pydantic import (
     ConfigDict,
     Field,
     RootModel,
+    SerializationInfo,
+    SerializerFunctionWrapHandler,
     ValidationInfo,
     ValidatorFunctionWrapHandler,
     field_validator,
+    model_serializer,
 )
 
 from acp._deserialize import (
@@ -47,6 +60,25 @@ class BaseModel(_BaseModel):
             snake_cased = "".join("_" + c.lower() if c.isupper() and i > 0 else c.lower() for i, c in enumerate(item))
             return getattr(self, snake_cased)
         raise AttributeError(f"'{type(self).__name__}' object has no attribute '{item}'")
+
+    @model_serializer(mode="wrap")
+    def _include_literal_defaults(
+        self,
+        handler: SerializerFunctionWrapHandler,
+        info: SerializationInfo,
+    ) -> Any:
+        data = handler(self)
+        for name, field in type(self).model_fields.items():
+            annotation = field.annotation
+            is_included = info.include is None or name in info.include
+            is_excluded = info.exclude is not None and name in info.exclude
+            if not is_included or is_excluded:
+                continue
+            if get_origin(annotation) is not Literal or len(get_args(annotation)) != 1:
+                continue
+            key = (field.serialization_alias or field.alias or name) if info.by_alias else name
+            data[key] = getattr(self, name)
+        return data
 
     @field_validator("field_meta", mode="wrap", check_fields=False)
     @classmethod
@@ -2135,7 +2167,7 @@ class SetSessionConfigOptionBooleanRequest(BaseModel):
     """
     The boolean value.
     """
-    type: Literal["boolean"]
+    type: Literal["boolean"] = "boolean"
 
 
 class SetSessionConfigOptionSelectRequest(BaseModel):
@@ -2337,7 +2369,7 @@ class ReadTextFileResponse(BaseModel):
 
 
 class DeniedOutcome(BaseModel):
-    outcome: Literal["cancelled"]
+    outcome: Literal["cancelled"] = "cancelled"
 
 
 class SelectedPermissionOutcome(BaseModel):
@@ -2449,7 +2481,7 @@ class DeclineElicitationResponse(BaseModel):
 
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
-    action: Literal["decline"]
+    action: Literal["decline"] = "decline"
 
 
 class CancelElicitationResponse(BaseModel):
@@ -2461,7 +2493,7 @@ class CancelElicitationResponse(BaseModel):
 
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
-    action: Literal["cancel"]
+    action: Literal["cancel"] = "cancel"
 
 
 class OtherElicitationResponse(BaseModel):
@@ -2680,11 +2712,11 @@ class WriteTextFileRequest(BaseModel):
 
 
 class FileEditToolCallContent(Diff):
-    type: Literal["diff"]
+    type: Literal["diff"] = "diff"
 
 
 class TerminalToolCallContent(Terminal):
-    type: Literal["terminal"]
+    type: Literal["terminal"] = "terminal"
 
 
 class Annotations(BaseModel):
@@ -2960,7 +2992,7 @@ class CreateUrlSessionElicitationRequest(ElicitationSessionScope):
 
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
-    mode: Literal["url"]
+    mode: Literal["url"] = "url"
     elicitation_id: Annotated[str, Field(alias="elicitationId")]
     """
     The unique identifier for this elicitation.
@@ -2984,7 +3016,7 @@ class CreateUrlRequestElicitationRequest(ElicitationRequestScope):
 
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
-    mode: Literal["url"]
+    mode: Literal["url"] = "url"
     elicitation_id: Annotated[str, Field(alias="elicitationId")]
     """
     The unique identifier for this elicitation.
@@ -2996,23 +3028,23 @@ class CreateUrlRequestElicitationRequest(ElicitationRequestScope):
 
 
 class ElicitationStringPropertySchema(StringPropertySchema):
-    type: Literal["string"]
+    type: Literal["string"] = "string"
 
 
 class ElicitationNumberPropertySchema(NumberPropertySchema):
-    type: Literal["number"]
+    type: Literal["number"] = "number"
 
 
 class ElicitationIntegerPropertySchema(IntegerPropertySchema):
-    type: Literal["integer"]
+    type: Literal["integer"] = "integer"
 
 
 class ElicitationBooleanPropertySchema(BooleanPropertySchema):
-    type: Literal["boolean"]
+    type: Literal["boolean"] = "boolean"
 
 
 class StringMultiSelectItems(_StringMultiSelectItems):
-    type: Literal["string"]
+    type: Literal["string"] = "string"
 
 
 class MultiSelectPropertySchema(BaseModel):
@@ -3265,11 +3297,11 @@ class NesContextCapabilities(BaseModel):
 
 
 class EnvVarAuthMethod(AuthMethodEnvVar):
-    type: Literal["env_var"]
+    type: Literal["env_var"] = "env_var"
 
 
 class TerminalAuthMethod(AuthMethodTerminal):
-    type: Literal["terminal"]
+    type: Literal["terminal"] = "terminal"
 
 
 class ProviderInfo(BaseModel):
@@ -3372,7 +3404,7 @@ class SessionConfigOptionBoolean(SessionConfigBoolean):
 
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
-    type: Literal["boolean"]
+    type: Literal["boolean"] = "boolean"
 
     @field_validator("category", "description", mode="wrap")
     @classmethod
@@ -3467,15 +3499,15 @@ class PromptResponse(BaseModel):
 
 
 class NesJumpSuggestionVariant(NesJumpSuggestion):
-    kind: Literal["jump"]
+    kind: Literal["jump"] = "jump"
 
 
 class NesRenameSuggestionVariant(NesRenameSuggestion):
-    kind: Literal["rename"]
+    kind: Literal["rename"] = "rename"
 
 
 class NesSearchAndReplaceSuggestionVariant(NesSearchAndReplaceSuggestion):
-    kind: Literal["searchAndReplace"]
+    kind: Literal["searchAndReplace"] = "searchAndReplace"
 
 
 class Range(BaseModel):
@@ -3531,19 +3563,19 @@ class Error(BaseModel):
 
 
 class AgentPlanRemovedUpdate(PlanRemoved):
-    session_update: Annotated[Literal["plan_removed"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["plan_removed"], Field(alias="sessionUpdate")] = "plan_removed"
 
 
 class CurrentModeUpdate(_CurrentModeUpdate):
-    session_update: Annotated[Literal["current_mode_update"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["current_mode_update"], Field(alias="sessionUpdate")] = "current_mode_update"
 
 
 class SessionInfoUpdate(_SessionInfoUpdate):
-    session_update: Annotated[Literal["session_info_update"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["session_info_update"], Field(alias="sessionUpdate")] = "session_info_update"
 
 
 class UsageUpdate(_UsageUpdate):
-    session_update: Annotated[Literal["usage_update"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["usage_update"], Field(alias="sessionUpdate")] = "usage_update"
 
 
 class PlanEntry(BaseModel):
@@ -3594,11 +3626,11 @@ class Plan(BaseModel):
 
 
 class PlanUpdateFile(PlanFile):
-    type: Literal["file"]
+    type: Literal["file"] = "file"
 
 
 class PlanUpdateMarkdown(PlanMarkdown):
-    type: Literal["markdown"]
+    type: Literal["markdown"] = "markdown"
 
 
 class PlanItems(BaseModel):
@@ -3721,15 +3753,15 @@ class ClientNesCapabilities(BaseModel):
 
 
 class HttpMcpServer(McpServerHttp):
-    type: Literal["http"]
+    type: Literal["http"] = "http"
 
 
 class SseMcpServer(McpServerSse):
-    type: Literal["sse"]
+    type: Literal["sse"] = "sse"
 
 
 class AcpMcpServer(McpServerAcp):
-    type: Literal["acp"]
+    type: Literal["acp"] = "acp"
 
 
 class LoadSessionRequest(BaseModel):
@@ -3969,7 +4001,7 @@ class ClientErrorMessage(BaseModel):
 
 
 class AllowedOutcome(SelectedPermissionOutcome):
-    outcome: Literal["selected"]
+    outcome: Literal["selected"] = "selected"
 
 
 class TerminalOutputResponse(BaseModel):
@@ -4009,7 +4041,7 @@ class AcceptElicitationResponse(ElicitationAcceptAction):
 
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
-    action: Literal["accept"]
+    action: Literal["accept"] = "accept"
 
 
 class TextDocumentContentChangeEvent(BaseModel):
@@ -4091,23 +4123,23 @@ class RejectNesNotification(BaseModel):
 
 
 class TextContentBlock(TextContent):
-    type: Literal["text"]
+    type: Literal["text"] = "text"
 
 
 class ImageContentBlock(ImageContent):
-    type: Literal["image"]
+    type: Literal["image"] = "image"
 
 
 class AudioContentBlock(AudioContent):
-    type: Literal["audio"]
+    type: Literal["audio"] = "audio"
 
 
 class ResourceContentBlock(ResourceLink):
-    type: Literal["resource_link"]
+    type: Literal["resource_link"] = "resource_link"
 
 
 class EmbeddedResourceContentBlock(EmbeddedResource):
-    type: Literal["resource"]
+    type: Literal["resource"] = "resource"
 
 
 class Content(BaseModel):
@@ -4135,7 +4167,7 @@ class Content(BaseModel):
 
 
 class ElicitationMultiSelectPropertySchema(MultiSelectPropertySchema):
-    type: Literal["array"]
+    type: Literal["array"] = "array"
 
 
 class AgentErrorMessage(BaseModel):
@@ -4263,7 +4295,7 @@ class NesEditSuggestion(BaseModel):
 
 
 class AgentPlanUpdate(Plan):
-    session_update: Annotated[Literal["plan"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["plan"], Field(alias="sessionUpdate")] = "plan"
 
 
 class ContentChunk(BaseModel):
@@ -4303,7 +4335,7 @@ class ContentChunk(BaseModel):
 
 
 class PlanUpdateItems(PlanItems):
-    type: Literal["items"]
+    type: Literal["items"] = "items"
 
 
 class PlanUpdate(BaseModel):
@@ -4555,7 +4587,7 @@ class DidChangeDocumentNotification(BaseModel):
 
 
 class ContentToolCallContent(Content):
-    type: Literal["content"]
+    type: Literal["content"] = "content"
 
 
 class ElicitationSchema(BaseModel):
@@ -4689,7 +4721,7 @@ class SessionConfigOptionSelect(SessionConfigSelect):
 
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
-    type: Literal["select"]
+    type: Literal["select"] = "select"
 
     @field_validator("category", "description", mode="wrap")
     @classmethod
@@ -4853,27 +4885,29 @@ class SetSessionConfigOptionResponse(BaseModel):
 
 
 class NesEditSuggestionVariant(NesEditSuggestion):
-    kind: Literal["edit"]
+    kind: Literal["edit"] = "edit"
 
 
 class UserMessageChunk(ContentChunk):
-    session_update: Annotated[Literal["user_message_chunk"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["user_message_chunk"], Field(alias="sessionUpdate")] = "user_message_chunk"
 
 
 class AgentMessageChunk(ContentChunk):
-    session_update: Annotated[Literal["agent_message_chunk"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["agent_message_chunk"], Field(alias="sessionUpdate")] = "agent_message_chunk"
 
 
 class AgentThoughtChunk(ContentChunk):
-    session_update: Annotated[Literal["agent_thought_chunk"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["agent_thought_chunk"], Field(alias="sessionUpdate")] = "agent_thought_chunk"
 
 
 class AgentPlanContentUpdate(PlanUpdate):
-    session_update: Annotated[Literal["plan_update"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["plan_update"], Field(alias="sessionUpdate")] = "plan_update"
 
 
 class AvailableCommandsUpdate(_AvailableCommandsUpdate):
-    session_update: Annotated[Literal["available_commands_update"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["available_commands_update"], Field(alias="sessionUpdate")] = (
+        "available_commands_update"
+    )
 
 
 class ToolCall(BaseModel):
@@ -4998,7 +5032,7 @@ class ClientCapabilities(BaseModel):
     Optional. Omitted or `null` both mean the client does not advertise support.
     Supplying `{}` means the client can receive both update types.
     """
-    auth: Annotated[Optional[AuthCapabilities], Field(validate_default=True)] = {"terminal": False}
+    auth: Annotated[Optional[AuthCapabilities], Field(validate_default=True)] = AuthCapabilities(terminal=False)
     """
     **UNSTABLE**
 
@@ -5237,7 +5271,7 @@ class CreateFormSessionElicitationRequest(ElicitationSessionScope):
 
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
-    mode: Literal["form"]
+    mode: Literal["form"] = "form"
     requested_schema: Annotated[ElicitationSchema, Field(alias="requestedSchema")]
     """
     A JSON Schema describing the form fields to present to the user.
@@ -5257,7 +5291,7 @@ class CreateFormRequestElicitationRequest(ElicitationRequestScope):
 
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
-    mode: Literal["form"]
+    mode: Literal["form"] = "form"
     requested_schema: Annotated[ElicitationSchema, Field(alias="requestedSchema")]
     """
     A JSON Schema describing the form fields to present to the user.
@@ -5388,15 +5422,15 @@ class SuggestNesResponse(BaseModel):
 
 
 class ToolCallStart(ToolCall):
-    session_update: Annotated[Literal["tool_call"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["tool_call"], Field(alias="sessionUpdate")] = "tool_call"
 
 
 class ToolCallProgress(ToolCallUpdate):
-    session_update: Annotated[Literal["tool_call_update"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["tool_call_update"], Field(alias="sessionUpdate")] = "tool_call_update"
 
 
 class ConfigOptionUpdate(_ConfigOptionUpdate):
-    session_update: Annotated[Literal["config_option_update"], Field(alias="sessionUpdate")]
+    session_update: Annotated[Literal["config_option_update"], Field(alias="sessionUpdate")] = "config_option_update"
 
 
 class InitializeRequest(BaseModel):
@@ -5485,7 +5519,7 @@ class AgentCapabilities(BaseModel):
     """
     Session lifecycle and prompt capabilities advertised by the agent.
     """
-    auth: Annotated[Optional[AgentAuthCapabilities], Field(validate_default=True)] = {}
+    auth: Annotated[Optional[AgentAuthCapabilities], Field(validate_default=True)] = AgentAuthCapabilities()
     """
     Authentication-related capabilities supported by the agent.
     """
