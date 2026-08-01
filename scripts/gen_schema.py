@@ -222,8 +222,7 @@ def generate_schema() -> None:
         collapse_root_models=True,
         skip_root_model=True,
         output_model_type=DataModelType.PydanticV2BaseModel,
-        use_generic_base_class=True,
-        allow_population_by_field_name=True,
+        base_class="acp._schema_base.BaseModel",
         use_specialized_enum=False,
         use_standard_collections=False,
         use_union_operator=False,
@@ -231,11 +230,6 @@ def generate_schema() -> None:
         type_overrides=dict.fromkeys(STRING_ENUM_TYPES, "builtins.str"),
         additional_imports=[
             "enum.Enum",
-            "typing.get_args",
-            "typing.get_origin",
-            "pydantic.model_serializer",
-            "pydantic.SerializationInfo",
-            "pydantic.SerializerFunctionWrapHandler",
             "pydantic.field_validator",
             "acp._deserialize.use_default_on_error",
         ],
@@ -243,7 +237,6 @@ def generate_schema() -> None:
         formatters=[Formatter.BLACK, Formatter.ISORT],
         use_annotated=True,
         field_constraints=True,
-        use_attribute_docstrings=True,
         use_field_description=True,
         snake_case_field=True,
     )
@@ -422,7 +415,6 @@ def postprocess_generated_schema(content: str, schema: dict[str, Any]) -> str:
 
     content = _apply_field_overrides(content)
     content = _apply_default_overrides(content)
-    content = _inject_base_model_extensions(content)
     content = _inject_catchall_validators(content, schema)
     content = _inject_schema_aliases(content)
 
@@ -509,41 +501,6 @@ def _schema_enum_literals(schema: dict[str, Any]) -> dict[str, tuple[str, ...]]:
             enum_literals[name] = tuple(values)
 
     return enum_literals
-
-
-def _inject_base_model_extensions(content: str) -> str:
-    methods = textwrap.dedent("""\
-        def __getattr__(self, item: str) -> Any:
-            if item.lower() != item:
-                snake_cased = "".join("_" + c.lower() if c.isupper() and i > 0 else c.lower() for i, c in enumerate(item))
-                return getattr(self, snake_cased)
-            raise AttributeError(f"'{type(self).__name__}' object has no attribute '{item}'")
-
-        @model_serializer(mode="wrap")
-        def _include_literal_defaults(
-            self,
-            handler: SerializerFunctionWrapHandler,
-            info: SerializationInfo,
-        ) -> Any:
-            data = handler(self)
-            for name, field in type(self).model_fields.items():
-                annotation = field.annotation
-                is_included = info.include is None or name in info.include
-                is_excluded = info.exclude is not None and name in info.exclude
-                if not is_included or is_excluded:
-                    continue
-                if get_origin(annotation) is not Literal or len(get_args(annotation)) != 1:
-                    continue
-                key = (field.serialization_alias or field.alias or name) if info.by_alias else name
-                data[key] = getattr(self, name)
-            return data
-
-        @field_validator("field_meta", mode="wrap", check_fields=False)
-        @classmethod
-        def _use_meta_default_on_error(cls, value: Any, handler: Any) -> Any:
-            return use_default_on_error(value, handler)
-    """)
-    return _append_class_method(content, "BaseModel", methods)
 
 
 def _enable_root_model_attribute_docstrings(content: str) -> str:
