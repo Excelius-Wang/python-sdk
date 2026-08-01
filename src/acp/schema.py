@@ -6,8 +6,23 @@ from __future__ import annotations
 from enum import Enum
 from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 
-from pydantic import AnyUrl, BaseModel as _BaseModel, ConfigDict, Field, RootModel, field_validator
-from acp._deserialize import salvage_on_error, skip_invalid_items
+from pydantic import AnyUrl
+from pydantic import BaseModel as _BaseModel
+from pydantic import (
+    ConfigDict,
+    Field,
+    RootModel,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+)
+
+from acp._deserialize import (
+    coerce_protocol_version,
+    skip_invalid_items,
+    use_default_on_error,
+)
+
 
 PermissionOptionKind = Literal["allow_once", "allow_always", "reject_once", "reject_always"]
 PlanEntryPriority = Literal["high", "medium", "low"]
@@ -17,8 +32,15 @@ ToolCallStatus = Literal["pending", "in_progress", "completed", "failed"]
 ToolKind = Literal["read", "edit", "delete", "move", "search", "execute", "think", "fetch", "switch_mode", "other"]
 
 
+class Jsonrpc(Enum):
+    field_2_0 = "2.0"
+
+
 class BaseModel(_BaseModel):
-    model_config = ConfigDict(populate_by_name=True, use_attribute_docstrings=True)
+    model_config = ConfigDict(
+        populate_by_name=True,
+        use_attribute_docstrings=True,
+    )
 
     def __getattr__(self, item: str) -> Any:
         if item.lower() != item:
@@ -28,12 +50,8 @@ class BaseModel(_BaseModel):
 
     @field_validator("field_meta", mode="wrap", check_fields=False)
     @classmethod
-    def _salvage_meta_on_error(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
-
-
-class Jsonrpc(Enum):
-    field_2_0 = "2.0"
+    def _use_meta_default_on_error(cls, value: Any, handler: Any) -> Any:
+        return use_default_on_error(value, handler)
 
 
 class ReadTextFileRequest(BaseModel):
@@ -64,8 +82,8 @@ class ReadTextFileRequest(BaseModel):
 
     @field_validator("limit", "line", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class TextResourceContents(BaseModel):
@@ -92,8 +110,8 @@ class TextResourceContents(BaseModel):
 
     @field_validator("mime_type", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class BlobResourceContents(BaseModel):
@@ -120,8 +138,8 @@ class BlobResourceContents(BaseModel):
 
     @field_validator("mime_type", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class Diff(BaseModel):
@@ -148,8 +166,8 @@ class Diff(BaseModel):
 
     @field_validator("old_text", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class Terminal(BaseModel):
@@ -187,8 +205,8 @@ class ToolCallLocation(BaseModel):
 
     @field_validator("line", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class EnvVariable(BaseModel):
@@ -334,8 +352,8 @@ class ElicitationSessionScope(BaseModel):
 
     @field_validator("tool_call_id", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class ElicitationRequestScope(BaseModel):
@@ -393,8 +411,8 @@ class EnumOption(BaseModel):
 
     @field_validator("description", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class StringPropertySchema(BaseModel):
@@ -445,8 +463,8 @@ class StringPropertySchema(BaseModel):
 
     @field_validator("default", "description", "title", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class NumberPropertySchema(BaseModel):
@@ -481,8 +499,8 @@ class NumberPropertySchema(BaseModel):
 
     @field_validator("default", "description", "title", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class IntegerPropertySchema(BaseModel):
@@ -517,8 +535,8 @@ class IntegerPropertySchema(BaseModel):
 
     @field_validator("default", "description", "title", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class BooleanPropertySchema(BaseModel):
@@ -545,8 +563,8 @@ class BooleanPropertySchema(BaseModel):
 
     @field_validator("default", "description", "title", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class OtherMultiSelectItems(BaseModel):
@@ -680,8 +698,8 @@ class PromptCapabilities(BaseModel):
 
     @field_validator("audio", "embedded_context", "image", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: False)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class McpCapabilities(BaseModel):
@@ -712,8 +730,8 @@ class McpCapabilities(BaseModel):
 
     @field_validator("acp", "http", "sse", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: False)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class SessionListCapabilities(BaseModel):
@@ -864,8 +882,8 @@ class NesRecentFilesCapabilities(BaseModel):
 
     @field_validator("max_count", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class NesRelatedSnippetsCapabilities(BaseModel):
@@ -895,8 +913,8 @@ class NesEditHistoryCapabilities(BaseModel):
 
     @field_validator("max_count", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class NesUserActionsCapabilities(BaseModel):
@@ -915,8 +933,8 @@ class NesUserActionsCapabilities(BaseModel):
 
     @field_validator("max_count", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class NesOpenFilesCapabilities(BaseModel):
@@ -972,20 +990,10 @@ class AuthEnvVar(BaseModel):
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
 
-    @field_validator("optional", mode="wrap")
+    @field_validator("label", "optional", "secret", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: False)
-
-    @field_validator("label", mode="wrap")
-    @classmethod
-    def _salvage_on_error_1(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
-
-    @field_validator("secret", mode="wrap")
-    @classmethod
-    def _salvage_on_error_2(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: True)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class AuthMethodEnvVar(BaseModel):
@@ -1020,13 +1028,13 @@ class AuthMethodEnvVar(BaseModel):
 
     @field_validator("description", "link", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("vars", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class AuthMethodTerminal(BaseModel):
@@ -1061,13 +1069,13 @@ class AuthMethodTerminal(BaseModel):
 
     @field_validator("description", "env", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("args", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class AuthMethodAgent(BaseModel):
@@ -1094,8 +1102,8 @@ class AuthMethodAgent(BaseModel):
 
     @field_validator("description", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class Implementation(BaseModel):
@@ -1127,8 +1135,8 @@ class Implementation(BaseModel):
 
     @field_validator("title", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class AuthenticateResponse(BaseModel):
@@ -1228,8 +1236,8 @@ class SessionMode(BaseModel):
 
     @field_validator("description", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class SessionConfigSelectOption(BaseModel):
@@ -1256,8 +1264,8 @@ class SessionConfigSelectOption(BaseModel):
 
     @field_validator("description", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class SessionConfigBoolean(BaseModel):
@@ -1303,13 +1311,13 @@ class SessionInfo(BaseModel):
 
     @field_validator("title", "updated_at", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("additional_directories", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class DeleteSessionResponse(BaseModel):
@@ -1381,8 +1389,8 @@ class Usage(BaseModel):
 
     @field_validator("cached_read_tokens", "cached_write_tokens", "thought_tokens", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class StartNesResponse(BaseModel):
@@ -1614,8 +1622,8 @@ class _SessionInfoUpdate(BaseModel):
 
     @field_validator("title", "updated_at", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class Cost(BaseModel):
@@ -1661,8 +1669,8 @@ class _UsageUpdate(BaseModel):
 
     @field_validator("cost", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class CompleteElicitationNotification(BaseModel):
@@ -1706,8 +1714,8 @@ class MessageMcpNotification(BaseModel):
 
     @field_validator("params", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class FileSystemCapabilities(BaseModel):
@@ -1730,8 +1738,8 @@ class FileSystemCapabilities(BaseModel):
 
     @field_validator("read_text_file", "write_text_file", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: False)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class BooleanConfigOptionCapabilities(BaseModel):
@@ -1774,8 +1782,8 @@ class AuthCapabilities(BaseModel):
 
     @field_validator("terminal", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: False)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class ElicitationFormCapabilities(BaseModel):
@@ -2382,8 +2390,8 @@ class TerminalExitStatus(BaseModel):
 
     @field_validator("exit_code", "signal", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class ReleaseTerminalResponse(BaseModel):
@@ -2417,8 +2425,8 @@ class WaitForTerminalExitResponse(BaseModel):
 
     @field_validator("exit_code", "signal", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class KillTerminalResponse(BaseModel):
@@ -2703,13 +2711,13 @@ class Annotations(BaseModel):
 
     @field_validator("last_modified", "priority", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("audience", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class TextContent(BaseModel):
@@ -2732,8 +2740,8 @@ class TextContent(BaseModel):
 
     @field_validator("annotations", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class ImageContent(BaseModel):
@@ -2764,8 +2772,8 @@ class ImageContent(BaseModel):
 
     @field_validator("annotations", "uri", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class AudioContent(BaseModel):
@@ -2792,8 +2800,8 @@ class AudioContent(BaseModel):
 
     @field_validator("annotations", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class ResourceLink(BaseModel):
@@ -2836,8 +2844,8 @@ class ResourceLink(BaseModel):
 
     @field_validator("annotations", "description", "mime_type", "size", "title", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class EmbeddedResource(BaseModel):
@@ -2860,8 +2868,8 @@ class EmbeddedResource(BaseModel):
 
     @field_validator("annotations", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class PermissionOption(BaseModel):
@@ -2930,18 +2938,13 @@ class CreateTerminalRequest(BaseModel):
 
     @field_validator("cwd", "output_byte_limit", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
-    @field_validator("args", mode="wrap")
+    @field_validator("args", "env", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
-
-    @field_validator("env", mode="wrap")
-    @classmethod
-    def _skip_invalid_items_1(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class CreateUrlSessionElicitationRequest(ElicitationSessionScope):
@@ -3048,13 +3051,13 @@ class MultiSelectPropertySchema(BaseModel):
 
     @field_validator("description", "title", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("default", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class ConnectMcpRequest(BaseModel):
@@ -3161,10 +3164,18 @@ class SessionCapabilities(BaseModel):
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
 
-    @field_validator("additional_directories", "close", "delete", "fork", "list", "resume", mode="wrap")
+    @field_validator(
+        "additional_directories",
+        "close",
+        "delete",
+        "fork",
+        "list",
+        "resume",
+        mode="wrap",
+    )
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class AgentAuthCapabilities(BaseModel):
@@ -3186,8 +3197,8 @@ class AgentAuthCapabilities(BaseModel):
 
     @field_validator("logout", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class NesDocumentDidChangeCapabilities(BaseModel):
@@ -3240,11 +3251,17 @@ class NesContextCapabilities(BaseModel):
     """
 
     @field_validator(
-        "diagnostics", "edit_history", "open_files", "recent_files", "related_snippets", "user_actions", mode="wrap"
+        "diagnostics",
+        "edit_history",
+        "open_files",
+        "recent_files",
+        "related_snippets",
+        "user_actions",
+        mode="wrap",
     )
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class EnvVarAuthMethod(AuthMethodEnvVar):
@@ -3294,8 +3311,8 @@ class ProviderInfo(BaseModel):
 
     @field_validator("supported", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class SessionModeState(BaseModel):
@@ -3318,8 +3335,8 @@ class SessionModeState(BaseModel):
 
     @field_validator("available_modes", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class SessionConfigOptionBoolean(SessionConfigBoolean):
@@ -3359,8 +3376,8 @@ class SessionConfigOptionBoolean(SessionConfigBoolean):
 
     @field_validator("category", "description", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class SessionConfigSelectGroup(BaseModel):
@@ -3387,8 +3404,8 @@ class SessionConfigSelectGroup(BaseModel):
 
     @field_validator("options", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class ListSessionsResponse(BaseModel):
@@ -3412,13 +3429,13 @@ class ListSessionsResponse(BaseModel):
 
     @field_validator("next_cursor", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("sessions", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class PromptResponse(BaseModel):
@@ -3445,8 +3462,8 @@ class PromptResponse(BaseModel):
 
     @field_validator("usage", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class NesJumpSuggestionVariant(NesJumpSuggestion):
@@ -3509,8 +3526,8 @@ class Error(BaseModel):
 
     @field_validator("data", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class AgentPlanRemovedUpdate(PlanRemoved):
@@ -3572,8 +3589,8 @@ class Plan(BaseModel):
 
     @field_validator("entries", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class PlanUpdateFile(PlanFile):
@@ -3607,8 +3624,8 @@ class PlanItems(BaseModel):
 
     @field_validator("entries", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class AvailableCommandInput(RootModel[UnstructuredCommandInput]):
@@ -3641,8 +3658,8 @@ class SessionConfigOptionsCapabilities(BaseModel):
 
     @field_validator("boolean", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class ElicitationCapabilities(BaseModel):
@@ -3671,8 +3688,8 @@ class ElicitationCapabilities(BaseModel):
 
     @field_validator("form", "url", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class ClientNesCapabilities(BaseModel):
@@ -3699,8 +3716,8 @@ class ClientNesCapabilities(BaseModel):
 
     @field_validator("jump", "rename", "search_and_replace", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class HttpMcpServer(McpServerHttp):
@@ -3749,15 +3766,10 @@ class LoadSessionRequest(BaseModel):
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
 
-    @field_validator("additional_directories", mode="wrap")
+    @field_validator("additional_directories", "mcp_servers", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
-
-    @field_validator("mcp_servers", mode="wrap")
-    @classmethod
-    def _skip_invalid_items_1(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class ForkSessionRequest(BaseModel):
@@ -3793,15 +3805,10 @@ class ForkSessionRequest(BaseModel):
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
 
-    @field_validator("additional_directories", mode="wrap")
+    @field_validator("additional_directories", "mcp_servers", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
-
-    @field_validator("mcp_servers", mode="wrap")
-    @classmethod
-    def _skip_invalid_items_1(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class ResumeSessionRequest(BaseModel):
@@ -3838,15 +3845,10 @@ class ResumeSessionRequest(BaseModel):
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
 
-    @field_validator("additional_directories", mode="wrap")
+    @field_validator("additional_directories", "mcp_servers", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
-
-    @field_validator("mcp_servers", mode="wrap")
-    @classmethod
-    def _skip_invalid_items_1(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class StartNesRequest(BaseModel):
@@ -3873,8 +3875,8 @@ class StartNesRequest(BaseModel):
 
     @field_validator("repository", "workspace_uri", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class NesRelatedSnippet(BaseModel):
@@ -3924,8 +3926,8 @@ class NesOpenFile(BaseModel):
 
     @field_validator("last_focused_ms", "visible_range", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class NesDiagnostic(BaseModel):
@@ -3994,8 +3996,8 @@ class TerminalOutputResponse(BaseModel):
 
     @field_validator("exit_status", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class AcceptElicitationResponse(ElicitationAcceptAction):
@@ -4084,8 +4086,8 @@ class RejectNesNotification(BaseModel):
 
     @field_validator("reason", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class TextContentBlock(TextContent):
@@ -4111,7 +4113,11 @@ class EmbeddedResourceContentBlock(EmbeddedResource):
 class Content(BaseModel):
     content: Annotated[
         Union[
-            TextContentBlock, ImageContentBlock, AudioContentBlock, ResourceContentBlock, EmbeddedResourceContentBlock
+            TextContentBlock,
+            ImageContentBlock,
+            AudioContentBlock,
+            ResourceContentBlock,
+            EmbeddedResourceContentBlock,
         ],
         Field(discriminator="type"),
     ]
@@ -4175,8 +4181,8 @@ class NesDocumentEventCapabilities(BaseModel):
 
     @field_validator("did_change", "did_close", "did_focus", "did_open", "did_save", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class ListProvidersResponse(BaseModel):
@@ -4252,8 +4258,8 @@ class NesEditSuggestion(BaseModel):
 
     @field_validator("cursor_position", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class AgentPlanUpdate(Plan):
@@ -4263,7 +4269,11 @@ class AgentPlanUpdate(Plan):
 class ContentChunk(BaseModel):
     content: Annotated[
         Union[
-            TextContentBlock, ImageContentBlock, AudioContentBlock, ResourceContentBlock, EmbeddedResourceContentBlock
+            TextContentBlock,
+            ImageContentBlock,
+            AudioContentBlock,
+            ResourceContentBlock,
+            EmbeddedResourceContentBlock,
         ],
         Field(discriminator="type"),
     ]
@@ -4288,8 +4298,8 @@ class ContentChunk(BaseModel):
 
     @field_validator("message_id", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class PlanUpdateItems(PlanItems):
@@ -4338,8 +4348,8 @@ class AvailableCommand(BaseModel):
 
     @field_validator("input", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class _AvailableCommandsUpdate(BaseModel):
@@ -4358,8 +4368,8 @@ class _AvailableCommandsUpdate(BaseModel):
 
     @field_validator("available_commands", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class ClientSessionCapabilities(BaseModel):
@@ -4381,8 +4391,8 @@ class ClientSessionCapabilities(BaseModel):
 
     @field_validator("config_options", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class NewSessionRequest(BaseModel):
@@ -4414,15 +4424,10 @@ class NewSessionRequest(BaseModel):
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
 
-    @field_validator("additional_directories", mode="wrap")
+    @field_validator("additional_directories", "mcp_servers", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
-
-    @field_validator("mcp_servers", mode="wrap")
-    @classmethod
-    def _skip_invalid_items_1(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class PromptRequest(BaseModel):
@@ -4503,10 +4508,7 @@ class NesSuggestContext(BaseModel):
 
 
 class RequestPermissionResponse(BaseModel):
-    outcome: Annotated[
-        Union[DeniedOutcome, AllowedOutcome],
-        Field(discriminator="outcome"),
-    ]
+    outcome: Annotated[Union[DeniedOutcome, AllowedOutcome], Field(discriminator="outcome")]
     """
     The user's decision on the permission request.
     """
@@ -4548,8 +4550,8 @@ class DidChangeDocumentNotification(BaseModel):
 
     @field_validator("content_changes", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class ContentToolCallContent(Content):
@@ -4601,15 +4603,10 @@ class ElicitationSchema(BaseModel):
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
 
-    @field_validator("type", mode="wrap")
+    @field_validator("description", "title", "type", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: "object")
-
-    @field_validator("description", "title", mode="wrap")
-    @classmethod
-    def _salvage_on_error_1(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class ElicitationFormSessionMode(ElicitationSessionScope):
@@ -4655,8 +4652,8 @@ class NesEventCapabilities(BaseModel):
 
     @field_validator("document", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class SessionConfigOptionSelect(SessionConfigSelect):
@@ -4696,8 +4693,8 @@ class SessionConfigOptionSelect(SessionConfigSelect):
 
     @field_validator("category", "description", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class LoadSessionResponse(BaseModel):
@@ -4732,13 +4729,13 @@ class LoadSessionResponse(BaseModel):
 
     @field_validator("modes", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("config_options", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class ForkSessionResponse(BaseModel):
@@ -4777,13 +4774,13 @@ class ForkSessionResponse(BaseModel):
 
     @field_validator("modes", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("config_options", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class ResumeSessionResponse(BaseModel):
@@ -4818,13 +4815,13 @@ class ResumeSessionResponse(BaseModel):
 
     @field_validator("modes", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("config_options", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class SetSessionConfigOptionResponse(BaseModel):
@@ -4851,8 +4848,8 @@ class SetSessionConfigOptionResponse(BaseModel):
 
     @field_validator("config_options", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class NesEditSuggestionVariant(NesEditSuggestion):
@@ -4900,7 +4897,11 @@ class ToolCall(BaseModel):
     content: Optional[
         List[
             Annotated[
-                Union[ContentToolCallContent, FileEditToolCallContent, TerminalToolCallContent],
+                Union[
+                    ContentToolCallContent,
+                    FileEditToolCallContent,
+                    TerminalToolCallContent,
+                ],
                 Field(discriminator="type"),
             ]
         ]
@@ -4932,18 +4933,13 @@ class ToolCall(BaseModel):
 
     @field_validator("kind", "raw_input", "raw_output", "status", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
-    @field_validator("content", mode="wrap")
+    @field_validator("content", "locations", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
-
-    @field_validator("locations", mode="wrap")
-    @classmethod
-    def _skip_invalid_items_1(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class _ConfigOptionUpdate(BaseModel):
@@ -4970,8 +4966,8 @@ class _ConfigOptionUpdate(BaseModel):
 
     @field_validator("config_options", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class ClientCapabilities(BaseModel):
@@ -5052,30 +5048,15 @@ class ClientCapabilities(BaseModel):
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
 
-    @field_validator("terminal", mode="wrap")
+    @field_validator("auth", "elicitation", "fs", "nes", "plan", "session", "terminal", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: False)
-
-    @field_validator("elicitation", "nes", "plan", "session", mode="wrap")
-    @classmethod
-    def _salvage_on_error_1(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
-
-    @field_validator("fs", mode="wrap")
-    @classmethod
-    def _salvage_on_error_2(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: {"readTextFile": False, "writeTextFile": False})
-
-    @field_validator("auth", mode="wrap")
-    @classmethod
-    def _salvage_on_error_3(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: {"terminal": False})
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("position_encodings", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class SuggestNesRequest(BaseModel):
@@ -5199,7 +5180,11 @@ class ToolCallUpdate(BaseModel):
     content: Optional[
         List[
             Annotated[
-                Union[ContentToolCallContent, FileEditToolCallContent, TerminalToolCallContent],
+                Union[
+                    ContentToolCallContent,
+                    FileEditToolCallContent,
+                    TerminalToolCallContent,
+                ],
                 Field(discriminator="type"),
             ]
         ]
@@ -5230,18 +5215,13 @@ class ToolCallUpdate(BaseModel):
 
     @field_validator("kind", "raw_input", "raw_output", "status", "title", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
-    @field_validator("content", mode="wrap")
+    @field_validator("content", "locations", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
-
-    @field_validator("locations", mode="wrap")
-    @classmethod
-    def _skip_invalid_items_1(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class CreateFormSessionElicitationRequest(ElicitationSessionScope):
@@ -5331,8 +5311,8 @@ class NesCapabilities(BaseModel):
 
     @field_validator("context", "events", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class NewSessionResponse(BaseModel):
@@ -5373,13 +5353,13 @@ class NewSessionResponse(BaseModel):
 
     @field_validator("modes", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("config_options", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class SuggestNesResponse(BaseModel):
@@ -5448,35 +5428,13 @@ class InitializeRequest(BaseModel):
 
     @field_validator("protocol_version", mode="before")
     @classmethod
-    def _coerce_protocol_version(cls, value: Any) -> int:
-        # Some clients (e.g. Zed) send a date string like "2024-11-05" instead
-        # of an integer. The Rust SDK treats legacy strings as version 0; this
-        # SDK maps unparsable values to 1 so the connection is not rejected.
-        # See: https://github.com/agentclientprotocol/rust-sdk/blob/main/crates/agent-client-protocol-schema/src/version.rs
-        if isinstance(value, int):
-            return value
-        try:
-            return int(value)
-        except (TypeError, ValueError):
-            return 1
+    def coerce_protocol_version_validator(cls, v: Any, info: ValidationInfo) -> Any:
+        return coerce_protocol_version(v, info)
 
-    @field_validator("client_info", mode="wrap")
+    @field_validator("client_capabilities", "client_info", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
-
-    @field_validator("client_capabilities", mode="wrap")
-    @classmethod
-    def _salvage_on_error_1(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(
-            value,
-            handler,
-            lambda: {
-                "fs": {"readTextFile": False, "writeTextFile": False},
-                "terminal": False,
-                "auth": {"terminal": False},
-            },
-        )
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class RequestPermissionRequest(BaseModel):
@@ -5570,30 +5528,20 @@ class AgentCapabilities(BaseModel):
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
 
-    @field_validator("load_session", mode="wrap")
+    @field_validator(
+        "auth",
+        "load_session",
+        "mcp_capabilities",
+        "nes",
+        "position_encoding",
+        "prompt_capabilities",
+        "providers",
+        "session_capabilities",
+        mode="wrap",
+    )
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: False)
-
-    @field_validator("nes", "position_encoding", "providers", mode="wrap")
-    @classmethod
-    def _salvage_on_error_1(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
-
-    @field_validator("mcp_capabilities", mode="wrap")
-    @classmethod
-    def _salvage_on_error_2(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: {"http": False, "sse": False, "acp": False})
-
-    @field_validator("prompt_capabilities", mode="wrap")
-    @classmethod
-    def _salvage_on_error_3(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: {"image": False, "audio": False, "embeddedContext": False})
-
-    @field_validator("auth", "session_capabilities", mode="wrap")
-    @classmethod
-    def _salvage_on_error_4(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: {})
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
 
 class SessionNotification(BaseModel):
@@ -5662,7 +5610,10 @@ class ClientRequest(BaseModel):
             SuggestNesRequest,
             CloseNesRequest,
             MessageMcpRequest,
-            Union[SetSessionConfigOptionBooleanRequest, SetSessionConfigOptionSelectRequest],
+            Union[
+                SetSessionConfigOptionBooleanRequest,
+                SetSessionConfigOptionSelectRequest,
+            ],
             Any,
         ]
     ] = None
@@ -5745,30 +5696,15 @@ class InitializeResponse(BaseModel):
     See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
     """
 
-    @field_validator("agent_info", mode="wrap")
+    @field_validator("agent_capabilities", "agent_info", mode="wrap")
     @classmethod
-    def _salvage_on_error_0(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(value, handler, lambda: None)
-
-    @field_validator("agent_capabilities", mode="wrap")
-    @classmethod
-    def _salvage_on_error_1(cls, value: Any, handler: Any) -> Any:
-        return salvage_on_error(
-            value,
-            handler,
-            lambda: {
-                "loadSession": False,
-                "promptCapabilities": {"image": False, "audio": False, "embeddedContext": False},
-                "mcpCapabilities": {"http": False, "sse": False, "acp": False},
-                "sessionCapabilities": {},
-                "auth": {},
-            },
-        )
+    def use_default_on_error_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return use_default_on_error(v, handler, info)
 
     @field_validator("auth_methods", mode="wrap")
     @classmethod
-    def _skip_invalid_items_0(cls, value: Any, handler: Any) -> Any:
-        return skip_invalid_items(value, handler)
+    def skip_invalid_items_validator(cls, v: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
+        return skip_invalid_items(v, handler, info)
 
 
 class AgentNotification(BaseModel):
