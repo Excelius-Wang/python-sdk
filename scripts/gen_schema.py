@@ -6,11 +6,11 @@ import json
 import re
 import sys
 import textwrap
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from datamodel_code_generator import DataModelType, Formatter, InputFileType, PythonVersion, generate
+from datamodel_code_generator.validators import ModelValidators, ValidatorDefinition, ValidatorMode
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_DIR = ROOT / "schema"
@@ -94,8 +94,7 @@ UNION_VARIANT_MODELS: dict[str, tuple[str | None, ...]] = {
 # union; the exclusion is restored at runtime by a field_validator injected into the
 # catch-all class, so a malformed known variant fails instead of silently parsing as
 # custom (mirrors the TypeScript SDK's excludeKnownTags). Maps union def name ->
-# catch-all class name; the set is asserted against the schema in
-# _validate_schema_alignment.
+# catch-all class name; generation fails if this list drifts from the schema.
 EXTENSIBLE_UNIONS: dict[str, str] = {
     "CreateElicitationRequest": "CreateOtherElicitationRequest",
     "CreateElicitationResponse": "OtherElicitationResponse",
@@ -103,25 +102,20 @@ EXTENSIBLE_UNIONS: dict[str, str] = {
     "MultiSelectItems": "OtherMultiSelectItems",
 }
 
-ENUM_LITERAL_MAP: dict[str, tuple[str, ...]] = {
-    "PermissionOptionKind": (
-        "allow_once",
-        "allow_always",
-        "reject_once",
-        "reject_always",
-    ),
-    "PlanEntryPriority": ("high", "medium", "low"),
-    "PlanEntryStatus": ("pending", "in_progress", "completed"),
-    "StopReason": ("end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"),
-    "ToolCallStatus": ("pending", "in_progress", "completed", "failed"),
-    "ToolKind": ("read", "edit", "delete", "move", "search", "execute", "think", "fetch", "switch_mode", "other"),
-}
+ENUM_LITERAL_TYPES = (
+    "PermissionOptionKind",
+    "PlanEntryPriority",
+    "PlanEntryStatus",
+    "StopReason",
+    "ToolCallStatus",
+    "ToolKind",
+)
 
 # datamodel-code-generator 0.64 promotes referenced string enums to Enum classes.
 # Keep the existing Python API, where these schema types are plain strings; the
 # selected public fields below are narrowed back to the named Literal aliases.
 STRING_ENUM_TYPES = (
-    *ENUM_LITERAL_MAP,
+    *ENUM_LITERAL_TYPES,
     "ElicitationSchemaType",
     "NesDiagnosticSeverity",
     "NesRejectReason",
@@ -142,62 +136,27 @@ PUBLIC_ROOT_MODELS = {
     "ElicitationUrlMode",
 }
 
-FIELD_TYPE_OVERRIDES: tuple[tuple[str, str, str, bool], ...] = (
-    ("PermissionOption", "kind", "PermissionOptionKind", False),
-    ("PlanEntry", "priority", "PlanEntryPriority", False),
-    ("PlanEntry", "status", "PlanEntryStatus", False),
-    ("PromptResponse", "stop_reason", "StopReason", False),
-    ("ToolCall", "kind", "ToolKind", True),
-    ("ToolCall", "status", "ToolCallStatus", True),
-    ("ToolCallUpdate", "kind", "ToolKind", True),
-    ("ToolCallUpdate", "status", "ToolCallStatus", True),
-)
+FIELD_TYPE_OVERRIDES = {
+    ("PermissionOption", "kind"): "PermissionOptionKind",
+    ("PlanEntry", "priority"): "PlanEntryPriority",
+    ("PlanEntry", "status"): "PlanEntryStatus",
+    ("PromptResponse", "stop_reason"): "StopReason",
+    ("ToolCall", "kind"): "ToolKind",
+    ("ToolCall", "status"): "ToolCallStatus",
+    ("ToolCallUpdate", "kind"): "ToolKind",
+    ("ToolCallUpdate", "status"): "ToolCallStatus",
+}
 
-
-@dataclass(frozen=True)
-class CatchallValidator:
-    """Reject known discriminator values from an extensible union's catch-all model."""
-
-    class_name: str
-    field_name: str
-    excluded_tags: tuple[str, ...]
-
-    def render(self) -> str:
-        return textwrap.dedent(f'''\
-            @field_validator("{self.field_name}", mode="before")
-            @classmethod
-            def _reject_known_{self.field_name}(cls, value: Any) -> Any:
-                # Restore the schema's `not` clause dropped for codegen: reject the known
-                # variants' discriminator values so a malformed known variant fails instead
-                # of silently parsing as this catch-all.
-                if value in {self.excluded_tags!r}:
-                    raise ValueError("{self.field_name} value is reserved by a known variant")
-                return value
-        ''')
-
-
-DEFAULT_VALUE_OVERRIDES: tuple[tuple[str, str, str], ...] = (
-    ("AgentCapabilities", "mcp_capabilities", "McpCapabilities()"),
-    ("AgentCapabilities", "session_capabilities", "SessionCapabilities()"),
-    (
-        "AgentCapabilities",
-        "prompt_capabilities",
-        "PromptCapabilities()",
-    ),
-    ("ClientCapabilities", "fs", "FileSystemCapabilities()"),
-    ("ClientCapabilities", "auth", "AuthCapabilities(terminal=False)"),
-    ("AgentCapabilities", "auth", "AgentAuthCapabilities()"),
-    (
-        "InitializeRequest",
-        "client_capabilities",
-        "ClientCapabilities()",
-    ),
-    (
-        "InitializeResponse",
-        "agent_capabilities",
-        "AgentCapabilities()",
-    ),
-)
+DEFAULT_VALUE_OVERRIDES = {
+    ("AgentCapabilities", "mcp_capabilities"): "McpCapabilities()",
+    ("AgentCapabilities", "session_capabilities"): "SessionCapabilities()",
+    ("AgentCapabilities", "prompt_capabilities"): "PromptCapabilities()",
+    ("AgentCapabilities", "auth"): "AgentAuthCapabilities()",
+    ("ClientCapabilities", "fs"): "FileSystemCapabilities()",
+    ("ClientCapabilities", "auth"): "AuthCapabilities(terminal=False)",
+    ("InitializeRequest", "client_capabilities"): "ClientCapabilities()",
+    ("InitializeResponse", "agent_capabilities"): "AgentCapabilities()",
+}
 
 
 def main() -> None:
@@ -228,11 +187,7 @@ def generate_schema() -> None:
         use_union_operator=False,
         use_one_literal_as_default=True,
         type_overrides=dict.fromkeys(STRING_ENUM_TYPES, "builtins.str"),
-        additional_imports=[
-            "enum.Enum",
-            "pydantic.field_validator",
-            "acp._deserialize.use_default_on_error",
-        ],
+        additional_imports=["enum.Enum"],
         validators=_build_validators_config(codegen_schema),
         formatters=[Formatter.BLACK, Formatter.ISORT],
         use_annotated=True,
@@ -244,8 +199,6 @@ def generate_schema() -> None:
         raise TypeError("Schema generation did not produce a single Python module")
     content = postprocess_generated_schema(generated, schema)
     SCHEMA_OUT.write_text(content, encoding="utf-8")
-    for warning in _validate_schema_alignment(schema):
-        print(f"Warning: {warning}", file=sys.stderr)
 
 
 def _load_schema() -> dict[str, Any]:
@@ -413,12 +366,11 @@ def postprocess_generated_schema(content: str, schema: dict[str, Any]) -> str:
     content = content.replace("from builtins import str\n", "")
     content = _rename_variant_collisions(content, schema)
 
-    content = _apply_field_overrides(content)
-    content = _apply_default_overrides(content)
+    content = _apply_model_overrides(content)
     content = _inject_catchall_validators(content, schema)
     content = _inject_schema_aliases(content)
 
-    content = _inject_enum_aliases(content)
+    content = _inject_enum_aliases(content, schema)
     content = _remove_unreferenced_root_models(content)
     content = _enable_root_model_attribute_docstrings(content)
     return content.rstrip() + "\n"
@@ -445,62 +397,17 @@ def _variant_name_collisions(defs: dict[str, Any]) -> set[str]:
     return public_names & defs.keys()
 
 
-def _validate_schema_alignment(schema: dict[str, Any]) -> list[str]:
-    warnings: list[str] = []
-    schema_enums = _schema_enum_literals(schema)
-
-    for enum_name, expected_values in ENUM_LITERAL_MAP.items():
-        schema_values = schema_enums.get(enum_name)
-        if schema_values is None:
-            warnings.append(
-                f"Enum '{enum_name}' not found in schema.json; update ENUM_LITERAL_MAP or investigate schema changes."
-            )
-            continue
-        if tuple(schema_values) != expected_values:
-            warnings.append(
-                f"Enum mismatch for '{enum_name}': schema.json -> {schema_values}, generated aliases -> {expected_values}"
-            )
-
-    detected_unions = _detect_extensible_unions(schema)
-    if detected_unions != set(EXTENSIBLE_UNIONS):
-        warnings.append(
-            f"Extensible union drift: schema defines {sorted(detected_unions)}, "
-            f"EXTENSIBLE_UNIONS lists {sorted(EXTENSIBLE_UNIONS)}. Update EXTENSIBLE_UNIONS, the "
-            "union variant names, and the alias template together."
-        )
-    return warnings
-
-
 def _detect_extensible_unions(schema: dict[str, Any]) -> set[str]:
-    defs = schema.get("$defs", {})
-    detected: set[str] = set()
-    for name, definition in defs.items():
-        if not isinstance(definition, dict) or "discriminator" not in definition:
-            continue
-        members = definition.get("anyOf") or definition.get("oneOf") or []
-        if any(isinstance(member, dict) and member.get("title") == "other" for member in members):
-            detected.add(name)
-    return detected
-
-
-def _schema_enum_literals(schema: dict[str, Any]) -> dict[str, tuple[str, ...]]:
-    defs = schema.get("$defs", {})
-    enum_literals: dict[str, tuple[str, ...]] = {}
-
-    for name, definition in defs.items():
-        values: list[str] = []
-        if "enum" in definition:
-            values = [str(item) for item in definition["enum"]]
-        elif "oneOf" in definition:
-            values = [
-                str(option["const"])
-                for option in definition.get("oneOf", [])
-                if isinstance(option, dict) and "const" in option
-            ]
-        if values:
-            enum_literals[name] = tuple(values)
-
-    return enum_literals
+    return {
+        name
+        for name, definition in schema.get("$defs", {}).items()
+        if isinstance(definition, dict)
+        and "discriminator" in definition
+        and any(
+            isinstance(member, dict) and member.get("title") == "other"
+            for member in definition.get("anyOf") or definition.get("oneOf") or []
+        )
+    }
 
 
 def _enable_root_model_attribute_docstrings(content: str) -> str:
@@ -534,73 +441,67 @@ def _extensible_union_excluded_tags(union_def: dict[str, Any], discriminator: st
     return tuple(tags)
 
 
-def _catchall_validators(schema: dict[str, Any]) -> list[CatchallValidator]:
+def _inject_catchall_validators(content: str, schema: dict[str, Any]) -> str:
+    detected_unions = _detect_extensible_unions(schema)
+    if detected_unions != set(EXTENSIBLE_UNIONS):
+        raise ValueError(
+            f"Extensible union definitions changed: expected {sorted(EXTENSIBLE_UNIONS)}, "
+            f"found {sorted(detected_unions)}"
+        )
+
     defs = schema.get("$defs", {})
-    validators: list[CatchallValidator] = []
     for union_name, catchall_class in EXTENSIBLE_UNIONS.items():
-        union_def = defs.get(union_name)
-        if not isinstance(union_def, dict):
-            continue
-        discriminator = union_def.get("discriminator", {}).get("propertyName")
-        if not discriminator:
-            continue
+        union_def = defs[union_name]
+        discriminator = union_def["discriminator"]["propertyName"]
         tags = _extensible_union_excluded_tags(union_def, discriminator)
         if not tags:
-            continue
+            raise ValueError(f"{union_name} catch-all does not exclude known discriminator values")
         field = _schema_field_name(discriminator)
-        validators.append(
-            CatchallValidator(
-                class_name=catchall_class,
-                field_name=field,
-                excluded_tags=tags,
-            )
-        )
-    return validators
-
-
-def _inject_catchall_validators(content: str, schema: dict[str, Any]) -> str:
-    for validator in _catchall_validators(schema):
+        method = textwrap.dedent(f'''\
+            @field_validator("{field}", mode="before")
+            @classmethod
+            def _reject_known_{field}(cls, value: Any) -> Any:
+                # Restore the schema's `not` clause dropped for codegen: reject the known
+                # variants' discriminator values so a malformed known variant fails instead
+                # of silently parsing as this catch-all.
+                if value in {tags!r}:
+                    raise ValueError("{field} value is reserved by a known variant")
+                return value
+        ''')
         content = _append_class_method(
             content,
-            validator.class_name,
-            validator.render(),
+            catchall_class,
+            method,
         )
     return content
 
 
-def _build_validators_config(schema: dict[str, Any]) -> dict[str, dict[str, list[dict[str, Any]]]]:
-    validators: dict[str, list[dict[str, Any]]] = {
+def _build_validators_config(schema: dict[str, Any]) -> dict[str, ModelValidators]:
+    validators = {
         "InitializeRequest": [
-            {
-                "field": "protocol_version",
-                "function": "acp._deserialize.coerce_protocol_version",
-                "mode": "before",
-            }
+            ValidatorDefinition(
+                field="protocol_version",
+                function="acp._deserialize.coerce_protocol_version",
+                mode=ValidatorMode.BEFORE,
+            )
         ]
     }
     for class_name, definition in schema.get("$defs", {}).items():
         if not isinstance(definition, dict):
             continue
         default_fields, skip_fields = _deserialize_field_specs(definition)
-        model_validators = []
-        if default_fields:
-            model_validators.append({
-                "fields": sorted(default_fields),
-                "function": "acp._deserialize.use_default_on_error",
-                "mode": "wrap",
-            })
-        if skip_fields:
-            model_validators.append({
-                "fields": sorted(skip_fields),
-                "function": "acp._deserialize.skip_invalid_items",
-                "mode": "wrap",
-            })
-        if not model_validators:
-            continue
+        model_validators = [
+            ValidatorDefinition(fields=sorted(fields), function=function, mode=ValidatorMode.WRAP)
+            for fields, function in (
+                (default_fields, "acp._deserialize.use_default_on_error"),
+                (skip_fields, "acp._deserialize.skip_invalid_items"),
+            )
+            if fields
+        ]
+        if model_validators:
+            validators.setdefault(class_name, []).extend(model_validators)
 
-        validators.setdefault(class_name, []).extend(model_validators)
-
-    return {model: {"validators": definitions} for model, definitions in validators.items()}
+    return {model: ModelValidators(validators=definitions) for model, definitions in validators.items()}
 
 
 def _deserialize_field_specs(definition: dict[str, Any]) -> tuple[list[str], list[str]]:
@@ -629,9 +530,6 @@ def _append_class_method(content: str, class_name: str, method_text: str) -> str
 
 
 def _inject_schema_aliases(content: str) -> str:
-    if "CreateElicitationRequest = Union[" in content:
-        return content
-
     aliases = textwrap.dedent("""\
         ElicitationMode = Union[
             ElicitationFormSessionMode,
@@ -668,26 +566,18 @@ def _inject_schema_aliases(content: str) -> str:
     return "".join(lines)
 
 
-def _apply_field_overrides(content: str) -> str:
+def _apply_model_overrides(content: str) -> str:
     fields = _generated_fields(content)
     edits: list[tuple[ast.expr, str]] = []
-    for class_name, field_name, new_type, optional in FIELD_TYPE_OVERRIDES:
-        old_type = "Optional[str]" if optional else "str"
-        replacement_type = f"Optional[{new_type}]" if optional else new_type
+    for (class_name, field_name), new_type in FIELD_TYPE_OVERRIDES.items():
         field = _generated_field(fields, class_name, field_name)
         annotation = ast.get_source_segment(content, field.annotation)
-        if annotation is None or old_type not in annotation:
+        if annotation is None or "str" not in annotation:
             raise ValueError(
-                f"Generated annotation for {class_name}.{field_name} is {annotation!r}; expected {old_type!r}"
+                f"Generated annotation for {class_name}.{field_name} is {annotation!r}; expected a string type"
             )
-        edits.append((field.annotation, annotation.replace(old_type, replacement_type, 1)))
-    return _apply_source_edits(content, edits)
-
-
-def _apply_default_overrides(content: str) -> str:
-    fields = _generated_fields(content)
-    edits: list[tuple[ast.expr, str]] = []
-    for class_name, field_name, replacement in DEFAULT_VALUE_OVERRIDES:
+        edits.append((field.annotation, annotation.replace("str", new_type, 1)))
+    for (class_name, field_name), replacement in DEFAULT_VALUE_OVERRIDES.items():
         field = _generated_field(fields, class_name, field_name)
         if field.value is None:
             raise ValueError(f"Generated field {class_name}.{field_name} has no default to override")
@@ -737,10 +627,14 @@ def _apply_source_edits(content: str, edits: list[tuple[ast.expr, str]]) -> str:
     return "".join(lines)
 
 
-def _inject_enum_aliases(content: str) -> str:
-    enum_lines = [
-        f"{name} = Literal[{', '.join(repr(value) for value in values)}]" for name, values in ENUM_LITERAL_MAP.items()
-    ]
+def _inject_enum_aliases(content: str, schema: dict[str, Any]) -> str:
+    enum_lines = []
+    for name in ENUM_LITERAL_TYPES:
+        definition = schema["$defs"][name]
+        values = definition.get("enum") or [option["const"] for option in definition.get("oneOf", [])]
+        if not values or not all(isinstance(value, str) for value in values):
+            raise ValueError(f"{name} does not define string enum values")
+        enum_lines.append(f"{name} = Literal[{', '.join(map(repr, values))}]")
     block = "\n".join(enum_lines) + '\n\nclass Jsonrpc(Enum):\n    field_2_0 = "2.0"\n\n'
     try:
         class_index = content.index("\nclass ")

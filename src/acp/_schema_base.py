@@ -10,6 +10,7 @@ from pydantic import (
     field_validator,
     model_serializer,
 )
+from pydantic.alias_generators import to_snake
 
 from ._deserialize import use_default_on_error
 
@@ -24,11 +25,8 @@ class BaseModel(pydantic.BaseModel):
 
     def __getattr__(self, item: str) -> Any:
         if item.lower() != item:
-            snake_cased = "".join(
-                "_" + char.lower() if char.isupper() and index > 0 else char.lower() for index, char in enumerate(item)
-            )
-            return getattr(self, snake_cased)
-        raise AttributeError(f"'{type(self).__name__}' object has no attribute '{item}'")
+            return getattr(self, to_snake(item))
+        raise AttributeError(f"{type(self).__name__!r} object has no attribute {item!r}")
 
     @model_serializer(mode="wrap")
     def _include_literal_defaults(
@@ -39,9 +37,9 @@ class BaseModel(pydantic.BaseModel):
         data = handler(self)
         for name, field in type(self).model_fields.items():
             annotation = field.annotation
-            is_included = info.include is None or name in info.include
-            is_excluded = info.exclude is not None and name in info.exclude
-            if not is_included or is_excluded:
+            if info.include is not None and name not in info.include:
+                continue
+            if info.exclude is not None and name in info.exclude:
                 continue
             if get_origin(annotation) is not Literal or len(get_args(annotation)) != 1:
                 continue
